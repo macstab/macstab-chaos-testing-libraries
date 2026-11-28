@@ -1,6 +1,9 @@
 # Pre-release benchmark gate: the release workflow's sweep and release-over-release gate, run on
-# every pull request into main (the develop -> main release PR) and on demand, so a performance
-# regression fails the pull request instead of being found after the tag.
+# every pull request into main (the develop -> main release PR) and into develop (a feature
+# branch), and on demand, so a performance regression fails the pull request instead of being
+# found after the tag. Gating the develop pull request too is deliberate: the correctness gates
+# (ci, matrix, codeql) measure no cost at all, so without it the release pull request is the
+# first run ever and a regression arrives with a whole release behind it.
 #
 #   sweep  per variant on a native runner of its architecture: benchmark scenario check
 #          (every scenario loads, every errno scenario fires on each call), then a 10-run sweep
@@ -16,13 +19,44 @@
 name: bench
 
 on:
+  # A feature branch measures itself against its merge base, A B A B on one runner, and only
+  # the libraries it touched (the ab job). Both merge gates measure the whole suite against
+  # the last release instead: a gate that measured a different subset per pull request would
+  # stop covering whatever that pull request did not happen to touch.
+  push:
+    branches-ignore: [main, develop]
+    paths-ignore:
+      - '**/*.md'
   pull_request:
-    branches: [main]
+    branches: [main, develop]
     # A pull request that changes only Markdown (the release workflow's CHANGELOG and
     # benchmark-matrix pull requests, documentation) changes nothing the sweep measures.
     paths-ignore:
       - '**/*.md'
   workflow_dispatch:
+    inputs:
+      libs:
+        description: >-
+          Libraries to measure, comma separated (io, net, dns, time, memory, process).
+          Empty derives them from the diff against the merge base. Only the A/B job on a
+          feature branch reads this; a run on develop or main is a merge gate and never
+          filters.
+        required: false
+        default: ''
+      runs:
+        description: >-
+          Runs per side in the A/B job (default 5). Raise it when a question is close:
+          five runs per side do not resolve ten percentage points.
+        required: false
+        default: '5'
+      base:
+        description: >-
+          What to measure against; empty uses the merge base with develop. Give a tag such
+          as 2.0.0 to answer "is this release slower than that one" on one machine, which
+          the release gate cannot answer: it compares against envelopes recorded weeks ago
+          on another runner, and that drift is larger than the effects being looked for.
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -33,8 +67,168 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  ab:
+    name: branch vs merge base (${{ matrix.libc }}-${{ matrix.arch }})
+    # A pull request reports refs/pull/N/merge, which is neither main nor develop, so the
+    # event has to be excluded as well: a pull request is a merge gate and sweeps everything.
+    if: >-
+      github.event_name != 'pull_request' && github.ref != 'refs/heads/main' &&
+      github.ref != 'refs/heads/develop'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - libc: glibc
+            arch: amd64
+            runner: ubuntu-24.04
+          - libc: musl
+            arch: amd64
+            runner: ubuntu-24.04
+          - libc: glibc
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - libc: musl
+            arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # Two sides of five runs each. With a filter that picks one library this is minutes; a
+    # change under src/common picks all six and then it costs about what the full sweep does.
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Lower perf_event_paranoid
+        run: echo 1 | sudo tee /proc/sys/kernel/perf_event_paranoid
+
+      # One library per changed path, and every library for anything shared: src/common holds
+      # the hit slots, the policy and the token bucket, so a change there is on the hot path of
+      # all six. src/init is the supervisor and has no benchmark in suite.tsv.
+      - name: Pick the libraries this branch touched
+        id: pick
+        run: |
+          given="${{ inputs.base }}"
+          if [ -n "$given" ]; then
+            git fetch --tags --force origin
+            base=$(git rev-parse --verify "$given^{commit}")
+            echo "::notice::base given by hand: $given ($base)"
+          else
+            git fetch --no-tags origin +refs/heads/develop:refs/remotes/origin/develop
+            base=$(git merge-base origin/develop HEAD)
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "base_given=${given:+yes}" >> "$GITHUB_OUTPUT"
+          libs=
+          add() {
+            case ",$libs," in
+              *",$1,"*) ;;
+              *) libs="${libs:+$libs,}$1" ;;
+            esac
+          }
+          for f in $(git diff --name-only "$base"..HEAD); do
+            case "$f" in
+              src/common/*|Makefile|benchmark/suite.tsv)
+                libs=io,net,dns,time,memory,process
+                break ;;
+              src/time/*)                                      add time ;;
+              src/net/*)                                       add net ;;
+              src/dns/*)                                       add dns ;;
+              src/memory/*)                                    add memory ;;
+              src/process/*)                                   add process ;;
+              src/core/*|src/config/*|src/effects/*|src/wrappers/*) add io ;;
+            esac
+          done
+          chosen="${{ inputs.libs }}"
+          if [ -n "$chosen" ]; then
+            echo "::notice::--libs given by hand: $chosen (the diff would have said ${libs:-none})"
+            libs="$chosen"
+          fi
+          echo "libs=$libs" >> "$GITHUB_OUTPUT"
+          if [ -z "$libs" ]; then
+            echo "::notice::no library source changed since $base; nothing to measure"
+          else
+            echo "::notice::measuring $libs against $base"
+          fi
+
+      # The merge base is measured by THIS branch's harness: only src/ and the build differ,
+      # so a change to the suite or the driver cannot show up as a code regression.
+      - name: Lay out the base
+        if: steps.pick.outputs.libs != ''
+        run: |
+          git worktree add /tmp/base "${{ steps.pick.outputs.base }}"
+          rm -rf /tmp/base/benchmark
+          cp -R benchmark /tmp/base/benchmark
+
+      # Measuring against an older release runs this branch's scenarios against that release's
+      # libraries. One it rejects (an effect or qualifier that did not exist yet) loads zero
+      # rules, and the arm then measures no rule at all and reads as the old side being fast.
+      # --check-scenarios proves every scenario loads and fires before anything is believed.
+      - name: Prove the scenarios load against the base
+        if: steps.pick.outputs.libs != '' && steps.pick.outputs.base_given == 'yes'
+        run: |
+          /tmp/base/benchmark/run-bench.sh --check-scenarios \
+            --libs=${{ steps.pick.outputs.libs }} --libc=${{ matrix.libc }}
+
+      # A B A B, not AAAA BBBB: a runner drifts within a job (thermal, noisy neighbours), and
+      # measuring one side to completion before the other turns that drift into a verdict.
+      - name: Measure both sides, alternating
+        if: steps.pick.outputs.libs != ''
+        env:
+          BENCH_WARMUP: 5000
+          BENCH_ITERS: 100000
+          SIDE_RUNS: ${{ inputs.runs || '5' }}
+        run: |
+          mkdir -p ab/base ab/head
+          i=0
+          while [ "$i" -lt "$SIDE_RUNS" ]; do
+            BENCH_REPORT_DIR="$PWD/ab/base" /tmp/base/benchmark/run-bench.sh \
+              --libs=${{ steps.pick.outputs.libs }} --runs=1 --run-offset="$i" \
+              --libc=${{ matrix.libc }}
+            BENCH_REPORT_DIR="$PWD/ab/head" ./benchmark/run-bench.sh \
+              --libs=${{ steps.pick.outputs.libs }} --runs=1 --run-offset="$i" \
+              --libc=${{ matrix.libc }}
+            i=$((i + 1))
+          done
+
+      # Exit 1 is the driver flagging the branch slower than its merge base. On a feature
+      # branch that is the whole point of the job, so it fails here.
+      - name: Compare
+        if: steps.pick.outputs.libs != ''
+        env:
+          BASE_LABEL: ${{ inputs.base || 'the merge base' }}
+        run: |
+          mkdir -p ab-reports
+          rc=0
+          python3 benchmark/driver/chaos_bench_driver.py \
+            --vs-prev ab/base --vs-prev-pct 15 --vs-prev-min-ns 25 \
+            --md --output ab-reports/branch-vs-base-${{ matrix.libc }}-${{ matrix.arch }}.md \
+            ab/head || rc=$?
+          cat ab-reports/branch-vs-base-${{ matrix.libc }}-${{ matrix.arch }}.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::${{ matrix.libc }}-${{ matrix.arch }}: slower than ${BASE_LABEL}"
+            exit 1
+          fi
+
+      # Not plain `success()`: the Compare step exits 1 on a regression, which is exactly the
+      # case whose report is worth keeping. Without this the only interesting run uploads
+      # nothing and the verdict survives as a one-line annotation.
+      - name: Upload the comparison
+        if: ${{ !cancelled() && steps.pick.outputs.libs != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ab-${{ matrix.libc }}-${{ matrix.arch }}
+          path: |
+            ab-reports/
+            ab/
+          retention-days: 14
+          if-no-files-found: error
+
   sweep:
     name: sweep (${{ matrix.libc }}-${{ matrix.arch }})
+    if: >-
+      github.event_name == 'pull_request' || github.ref == 'refs/heads/main' ||
+      github.ref == 'refs/heads/develop'
     strategy:
       fail-fast: false
       matrix:

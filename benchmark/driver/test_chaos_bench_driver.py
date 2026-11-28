@@ -87,9 +87,33 @@ class VsPrevGate(unittest.TestCase):
         write_sweep(self.curr, {"getnameinfo_errno": 641.0}, row, cpu="EPYC 9V45")
         rc, report = gate(self.prev, self.curr, "--vs-prev-min-ns", "25")
         self.assertEqual(rc, 3)
-        self.assertIn("Not gated: different CPU", report)
-        self.assertIn("different CPU, not gated", report)
+        self.assertIn("not known to share a processor", report)
+        self.assertIn("CPU not proven equal, not gated", report)
         self.assertNotIn("getnameinfo_errno ⚠️", report)  # no row flagged
+
+    def test_unrecorded_cpu_is_not_a_match(self) -> None:
+        """No recorded CPU is not the same as a matching one.
+
+        aarch64 envelopes carry an empty environment.cpu_model, and the guard read two
+        empty sets as "the hardware agrees" and gated. That is how 36 of 96 benchmarks
+        came out flagged against 2.0.0 while the same code measured within 2 % of it with
+        both sides on one machine.
+        """
+        row = "dns getnameinfo_passthrough getnameinfo - d.conf d full 1 1\n"
+        write_sweep(self.prev, {"getnameinfo_errno": 510.0}, row, cpu="")
+        write_sweep(self.curr, {"getnameinfo_errno": 641.0}, row, cpu="")
+        rc, report = gate(self.prev, self.curr, "--vs-prev-min-ns", "25")
+        self.assertEqual(rc, 3)
+        self.assertNotIn("getnameinfo_errno ⚠️", report)
+
+    def test_cpu_recorded_on_one_side_only_is_not_a_match(self) -> None:
+        """One side naming its processor and the other not says nothing about the pair."""
+        row = "dns getnameinfo_passthrough getnameinfo - d.conf d full 1 1\n"
+        write_sweep(self.prev, {"getnameinfo_errno": 510.0}, row, cpu="")
+        write_sweep(self.curr, {"getnameinfo_errno": 641.0}, row, cpu="EPYC 9V45")
+        rc, report = gate(self.prev, self.curr, "--vs-prev-min-ns", "25")
+        self.assertEqual(rc, 3)
+        self.assertNotIn("getnameinfo_errno ⚠️", report)
 
     def test_same_cpu_slowdown_still_fails(self) -> None:
         row = "dns getnameinfo_passthrough getnameinfo - d.conf d full 1 1\n"
