@@ -17,6 +17,7 @@ envelope per run with statistics, hardware counters, environment provenance and 
 ./benchmark/run-bench.sh --full                   # every library and benchmark (default)
 ./benchmark/run-bench.sh --full --libc=alpine     # the same on musl (Alpine 3.19)
 ./benchmark/run-bench.sh --full --runs=10 --compare
+./benchmark/run-bench.sh --libs=time,net --runs=1 --run-offset=3   # one A/B round of two libraries
 ./benchmark/run-bench.sh --check-scenarios       # every scenario loads and fires (CI gate)
 ```
 
@@ -33,6 +34,8 @@ regression. The driver needs at least 5 runs per arm to reach p < 0.01.
 | `--smoke` / `--full` | two `clock_gettime` cells / every cell (default) |
 | `--libc=glibc` / `--libc=alpine` (`musl`) | Debian 12 image (default) / Alpine 3.19 image |
 | `--runs=N` | repeat the whole sweep N times (default 1) |
+| `--libs=a,b,c` | only these libraries of `suite.tsv` (default all). The feature-branch A/B job measures just the libraries the branch touched; neither merge gate filters, because a gate that measured a different subset per pull request would stop covering what that pull request did not touch |
+| `--run-offset=N` | number the envelopes from N+1, so a second invocation adds runs to a report directory instead of overwriting them. Lets a caller interleave two trees A B A B, which is the only way a comparison survives drift within one job |
 | `--compare` | run `driver/chaos_bench_driver.py` on the host afterwards (needs `python3`) |
 | `--check-scenarios` | instead of a sweep, prove every scenario loads and every errno scenario fires on each of 64 calls; exit 1 on any failure |
 | `BENCH_WARMUP` | warmup iterations per run (default 10 000) |
@@ -231,6 +234,73 @@ baseline arm. Per benchmark:
 `--vs-prev <dir>` switches to release-over-release mode (treatment against the previous
 release's treatment, threshold `--vs-prev-pct`, default 15 %); `release.yml` uses it.
 Exit codes: 0 no regression, 1 regression flagged, 2 fatal input error.
+
+---
+
+## Running it in CI
+
+`.github/workflows/bench.yml` answers two different questions, and which one it answers
+follows from the branch.
+
+**On a feature branch: did my change cost anything?** Every push measures the branch
+against its own merge base with `develop` -- both sides on one runner, in one job,
+alternating A B A B, and only the libraries the branch touched. That comparison is the
+only one that holds: the runner drifts between jobs, and between a job today and the
+envelopes of a release published weeks ago, by more than the effects being looked for.
+
+```sh
+git push origin feat/xyz                 # the libraries follow from the diff
+```
+
+The diff is mapped per path: `src/time/` picks `time`, `src/core`, `src/config`,
+`src/effects` and `src/wrappers` pick `io`, and anything under `src/common` picks all six,
+because the hit slots, the policy and the token bucket are on every library's hot path.
+`src/init/` picks none -- chaos-init has no benchmark in `suite.tsv` -- and the job then
+says so and measures nothing.
+
+To ask a narrower question, or a close one that needs more samples, dispatch it by hand:
+
+```sh
+# only these libraries, fifteen runs per side instead of five
+gh workflow run bench.yml --ref feat/xyz -f libs=net,process -f runs=15
+
+# watch it, then read the per-variant reports from the artifacts
+gh run watch "$(gh run list --branch feat/xyz --workflow bench.yml     --limit 1 --json databaseId --jq '.[0].databaseId')" --exit-status
+```
+
+Five runs per side is the minimum the driver needs for p < 0.01, and it does not resolve
+ten percentage points of overhead. Raise `runs` before concluding anything from a small
+difference.
+
+**Is this release slower than the last one?** That is a third question, and neither the
+merge base nor the release gate answers it: the merge base already contains whatever the
+release did, and the gate compares against envelopes recorded weeks earlier on another
+runner. `base` points the same A/B machinery at any ref, so both releases are built and
+measured on one machine, alternating:
+
+```sh
+gh workflow run bench.yml --ref feat/xyz -f base=2.0.0 -f libs=net,process -f runs=15
+```
+
+Both sides are then measured by this branch's harness against each release's own `src/`
+and `Makefile`, so a build-flag change (segment alignment, for instance) counts as part
+of the release, which it is. With an explicit `base` the job first runs
+`--check-scenarios` against that release's libraries: a scenario using an effect or
+qualifier that did not exist yet would load zero rules, and the arm would then measure no
+rule at all and read as the old side being fast.
+
+**On a merge gate: is this release slower than the last one?** A pull request into
+`develop` or into `main` sweeps the **whole** suite against the last published
+non-prerelease, and `libs` is ignored there. That is deliberate: a gate that measured a
+different subset per pull request would quietly stop covering whatever that pull request
+did not happen to touch. Nothing needs to be invoked -- opening the pull request runs it.
+Dispatching the workflow on `develop` or `main` runs the same full gate.
+
+One limitation to know before reading a report: the amd64 runners do not expose hardware
+performance counters even with `perf_event_paranoid=1`, so their envelopes carry no cycle
+counts and only the arm64 variants give a cycle comparison. Wall-clock numbers from amd64
+are still same-runner in the A/B job, which is better than the gate's cross-run medians,
+but cycles are the metric that survives a busy runner.
 
 ---
 

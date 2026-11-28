@@ -18,8 +18,10 @@
  * **Sources.**
  *  - `/proc/sys/kernel/osrelease`: kernel release, one line.
  *  - `/proc/version`: full kernel build banner.
- *  - `/proc/cpuinfo`: first 16 KiB only. `model name` (x86) or `Processor` (older arm64
- *    kernels) and `flags` (x86) or `Features` (arm64) are taken from the first matching line,
+ *  - `/proc/cpuinfo`: first 16 KiB only. `model name` (x86), `Processor` (older arm64
+ *    kernels) or, when a current arm64 kernel names no model at all, the MIDR fields
+ *    (`CPU implementer`, `CPU part`, `CPU variant`, `CPU revision`) composed into one
+ *    string; and `flags` (x86) or `Features` (arm64), all taken from the first matching line,
  *    i.e. the first CPU; all CPUs are assumed identical. On heterogeneous (big.LITTLE,
  *    P-core/E-core) systems this can describe a different core than the pinned one.
  *  - `/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor`: absent without cpufreq, and
@@ -247,6 +249,37 @@ void chaos_bench_env_capture(chaos_bench_env_t *out_env)
             cpuinfo, "Processor",
             out_env->cpu_model, sizeof(out_env->cpu_model)
         );
+    }
+    if (out_env->cpu_model[0] == '\0')
+    {
+        /* A current arm64 kernel names no model at all, only the MIDR fields. Leaving the
+         * field empty is not harmless: the release gate compares the two sweeps' models to
+         * decide whether nanosecond medians may be compared, and an empty field on both
+         * sides used to read as agreement. The implementer and part identify the core
+         * (0x41 0xd0c is an ARM Neoverse-N1), which is what that decision needs. */
+        char implementer[CHAOS_BENCH_ENV_FIELD_MAX];
+        char part[CHAOS_BENCH_ENV_FIELD_MAX];
+        char variant[CHAOS_BENCH_ENV_FIELD_MAX];
+        char revision[CHAOS_BENCH_ENV_FIELD_MAX];
+
+        implementer[0] = '\0';
+        part[0] = '\0';
+        variant[0] = '\0';
+        revision[0] = '\0';
+        chaos_bench_proc_cpuinfo_field(cpuinfo, "CPU implementer", implementer, sizeof(implementer));
+        chaos_bench_proc_cpuinfo_field(cpuinfo, "CPU part", part, sizeof(part));
+        chaos_bench_proc_cpuinfo_field(cpuinfo, "CPU variant", variant, sizeof(variant));
+        chaos_bench_proc_cpuinfo_field(cpuinfo, "CPU revision", revision, sizeof(revision));
+        if (implementer[0] != '\0' && part[0] != '\0')
+        {
+            (void)snprintf(
+                out_env->cpu_model, sizeof(out_env->cpu_model),
+                "implementer %s part %s variant %s revision %s",
+                implementer, part,
+                variant[0] != '\0' ? variant : "?",
+                revision[0] != '\0' ? revision : "?"
+            );
+        }
     }
     chaos_bench_proc_cpuinfo_field(
         cpuinfo, "flags",
