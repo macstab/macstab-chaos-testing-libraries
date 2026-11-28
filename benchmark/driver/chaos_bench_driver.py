@@ -622,9 +622,15 @@ def main() -> int:
         # Hosted runners do not always have the same processor. Nanosecond medians from two
         # CPU models are not comparable (the same code measured 25 % apart), so a sweep on
         # other hardware than its baseline is reported but never gated.
+        #
+        # A side that recorded no model does not agree with anything: aarch64 envelopes
+        # carry an empty environment.cpu_model, and reading two empty sets as a match gated
+        # exactly where the least was known. It flagged 36 of 96 benchmarks against 2.0.0
+        # on arm64 while the same code, measured against 2.0.0 with both sides alternating
+        # on one machine, stayed within 2 % on every one of them.
         prev_cpus = _cpu_models(prev_samples)
         curr_cpus = _cpu_models(curr_treat)
-        hardware_differs = bool(prev_cpus) and bool(curr_cpus) and prev_cpus != curr_cpus
+        hardware_unproven = not prev_cpus or not curr_cpus or prev_cpus != curr_cpus
 
         by_prev: dict[str, list[BenchSample]] = {}
         by_curr: dict[str, list[BenchSample]] = {}
@@ -650,10 +656,10 @@ def main() -> int:
                 # The kernel or scenario changed: the two numbers measure different things.
                 comparison.regression = False
                 comparison.note = f"re-baselined ({prev_rev} -> {curr_rev}), not gated"
-            if hardware_differs:
+            if hardware_unproven:
                 comparison.regression = False
                 comparison.note = (comparison.note + "; " if comparison.note else "") + (
-                    "different CPU, not gated"
+                    "CPU not proven equal, not gated"
                 )
             comparisons.append(comparison)
             breakdown_groups[name] = (by_prev[name], by_curr[name])
@@ -668,13 +674,15 @@ def main() -> int:
             if args.md
             else _format_json(comparisons)
         )
-        if hardware_differs and args.md:
+        if hardware_unproven and args.md:
             rendered = (
-                "> **Not gated: different CPU.** Baseline: "
-                + ", ".join(sorted(prev_cpus))
+                "> **Not gated: the two sweeps are not known to share a processor.**"
+                " Baseline: "
+                + (", ".join(sorted(prev_cpus)) or "not recorded")
                 + ". This sweep: "
-                + ", ".join(sorted(curr_cpus))
-                + ". Nanosecond medians are not comparable across processor models.\n\n"
+                + (", ".join(sorted(curr_cpus)) or "not recorded")
+                + ". Nanosecond medians are not comparable across processor models, and a"
+                " sweep that recorded no model is not evidence of the same one.\n\n"
                 + rendered
             )
         if args.output:
@@ -682,7 +690,7 @@ def main() -> int:
                 fh.write(rendered)
         else:
             sys.stdout.write(rendered)
-        if hardware_differs:
+        if hardware_unproven:
             return 3
         return 1 if any(c.regression for c in comparisons) else 0
 
