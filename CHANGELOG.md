@@ -4,6 +4,123 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] — 2026-11-29
+
+### Bug Fixes
+
+- **io:** Open the rule file with O_CLOEXEC ([66ae577](https://github.com/macstab/macstab-chaos-testing-libraries/commit/66ae5775a601ba7550b4a7f1127c764954af1ab3))
+- **net:** Match a dual-stack wildcard listener with tcp4 and tcp6 rules ([e686473](https://github.com/macstab/macstab-chaos-testing-libraries/commit/e6864739bd46233537188bdf7a9faab9546a83e2))
+- **init:** Reset a forked child's FAIL_AFTER counters, as the wrappers do ([98aca77](https://github.com/macstab/macstab-chaos-testing-libraries/commit/98aca778aa7d1d400296d7c661d867dda34eef69))
+- **time:** Reject a numeric clock id that does not fit clockid_t ([6796efc](https://github.com/macstab/macstab-chaos-testing-libraries/commit/6796efc3ec2837019aad8091e2bd17579062c9e1))
+- **io:** Reject a selector that is neither the wildcard nor an absolute path ([8412995](https://github.com/macstab/macstab-chaos-testing-libraries/commit/841299513ba488e064d2b74b6906de3041300bd0))
+- Reject a @size gate where no call reports a byte count ([cda5628](https://github.com/macstab/macstab-chaos-testing-libraries/commit/cda56288ff374c0fe000af20d0d2c5fb5a76f23b))
+- Reject a '#' that no blank precedes instead of cutting a value short ([31582dc](https://github.com/macstab/macstab-chaos-testing-libraries/commit/31582dc13f91cd63755fbba81da8879c3a236320))
+- **io,net:** Reject a @size gate on an operation with no byte count ([ba54ca1](https://github.com/macstab/macstab-chaos-testing-libraries/commit/ba54ca13a1c75985f941427b80655d2a01bcecdb))
+- **io:** Guard fallocate's length and cover its size gate with a test ([b75f25f](https://github.com/macstab/macstab-chaos-testing-libraries/commit/b75f25f2b0c0b5fa15b220ddadd0ed1e4dea3323))
+- **net:** Apply RESET only when this process is the socket's sole owner ([366154c](https://github.com/macstab/macstab-chaos-testing-libraries/commit/366154c0f67ed7b35b5e5fdffdc433471c52d7e9))
+- **test:** Build the ownership test under GCC ([7602721](https://github.com/macstab/macstab-chaos-testing-libraries/commit/76027212b804a0af4af1d421ef5249124830812b))
+- **init:** Bound a dropped pwrite's reported count, and reserve the slot state values ([9d1ef0b](https://github.com/macstab/macstab-chaos-testing-libraries/commit/9d1ef0ba30868452f5be33d841fd43393a245bf5))
+- **init:** Chaos_init_core.h needs stdint.h for its own declaration ([bb626bb](https://github.com/macstab/macstab-chaos-testing-libraries/commit/bb626bb01056abb601ee92891c13f4dd2ee83320))
+- A byte count above SSIZE_MAX is no byte count ([5976447](https://github.com/macstab/macstab-chaos-testing-libraries/commit/5976447ca0e0964ecf449894ba8d2d043355101c))
+- **init:** The reload generation in every hits file, not only net's ([05dd4f5](https://github.com/macstab/macstab-chaos-testing-libraries/commit/05dd4f555bc2ceb872ea0f5598ec7c471a25987a))
+- A child's draws follow its ordinal, not a constant every sibling shares ([189d9d3](https://github.com/macstab/macstab-chaos-testing-libraries/commit/189d9d3f6a13979f9fe0e8719841202389597d89))
+- **init:** Never stop the application at a stop that has no tracer ([5f68902](https://github.com/macstab/macstab-chaos-testing-libraries/commit/5f6890290ecf435d17155b1d2b504662d27d8d6c))
+- **init:** Take the rate's bytes before asking the rule, not after ([7696de7](https://github.com/macstab/macstab-chaos-testing-libraries/commit/7696de782aaed900429f42cb9b2fd6fcfaed8965))
+- **test:** The MPTCP probe needs the seed source it does not compile ([2bc4bf7](https://github.com/macstab/macstab-chaos-testing-libraries/commit/2bc4bf7a3efd6023ba4bdbd7bd0cba266bcfb564))
+- **init:** Time() answers with the seconds, which is where its value lives ([9b6a91a](https://github.com/macstab/macstab-chaos-testing-libraries/commit/9b6a91a30a1d1e38e4ed0a6c009348f2c943f7ac))
+- **init:** A receive that reported more than it wrote corrupts nothing ([dbaa1ac](https://github.com/macstab/macstab-chaos-testing-libraries/commit/dbaa1ac695cde5c850f7e03d15482790956c13e0))
+- **common:** The bucket keeps the millisecond it cannot turn into a token ([eda1266](https://github.com/macstab/macstab-chaos-testing-libraries/commit/eda1266b27b3ac9f8b71a6a3fefdb413901ba346))
+- Five defects from the branch review, each with the test that finds it ([7d4af9c](https://github.com/macstab/macstab-chaos-testing-libraries/commit/7d4af9c02f707ebe87a5ea6ba8277a7d4b3b48a0))
+- **init:** Draw the value once, and refuse an effect the filter cannot carry ([82acd4d](https://github.com/macstab/macstab-chaos-testing-libraries/commit/82acd4d62a1560807a3808a027d140d7e30cc39e))
+- A rate table slot handed over starts empty, and is dropped at close ([37f437b](https://github.com/macstab/macstab-chaos-testing-libraries/commit/37f437b62cd247b4eb489a95aa26a6b20b099daf))
+- **init:** A forked child is not suspended on the way in ([0476338](https://github.com/macstab/macstab-chaos-testing-libraries/commit/04763387a9347a203a9838e4a88ccd0edd33e6a2))
+- A negative length is no byte count, and three stale doc claims ([403f0b9](https://github.com/macstab/macstab-chaos-testing-libraries/commit/403f0b927d96b35b8e4ac1e0fe39e3aff5787c9a))
+- **init:** A dead thread's trace entries go with it, and chaos_init.c is measured ([35710ee](https://github.com/macstab/macstab-chaos-testing-libraries/commit/35710ee4867fe5235535e664cb53e0609623c70d))
+- Five smaller defects from the branch review, and two tests that overclaimed ([2e4fdb0](https://github.com/macstab/macstab-chaos-testing-libraries/commit/2e4fdb05e0753518fdb00c354f31c8283a256041))
+- **net:** A send that answers EAGAIN gives its bytes back ([d1d2940](https://github.com/macstab/macstab-chaos-testing-libraries/commit/d1d29409aee4df67ea613aa00c7cf7d15e593f01))
+- The three points you and I agreed on, each measured before and after ([15f1ec3](https://github.com/macstab/macstab-chaos-testing-libraries/commit/15f1ec3205e7ffe417a5685cff0f0b79996fb269))
+- The last four, and one of them was not what it looked like ([85989f8](https://github.com/macstab/macstab-chaos-testing-libraries/commit/85989f89c0f61a4019b696c1eee8fa6dfe068b29))
+- **bench:** An unrecorded processor is not a matching one ([72b3089](https://github.com/macstab/macstab-chaos-testing-libraries/commit/72b3089dc3600894e9fb208c6358a5ad031952ea))
+
+### Build
+
+- Align arm64 shared objects to 64 KiB pages ([4970ed1](https://github.com/macstab/macstab-chaos-testing-libraries/commit/4970ed16c1c96c44b5085ff4f2aaeab301c10c4c))
+
+### CI
+
+- **bench:** A feature branch measures itself against its merge base ([98d0c33](https://github.com/macstab/macstab-chaos-testing-libraries/commit/98d0c33d368a01e7a8756e0ef03ebb65deb27817))
+- **bench:** Dispatch a targeted A/B run, and document how to invoke either question ([a5f60d3](https://github.com/macstab/macstab-chaos-testing-libraries/commit/a5f60d312b3db4fee2f6138b34abccbe48bec847))
+- **bench:** Measure against any ref, so "slower than the last release" can be answered ([9800036](https://github.com/macstab/macstab-chaos-testing-libraries/commit/9800036cae4f96dfb460da284a13f69c6e4a710b))
+- **bench:** Keep the comparison report when the comparison fails ([636b567](https://github.com/macstab/macstab-chaos-testing-libraries/commit/636b567696bed1fb527464d0c512af499245b32a))
+
+### Documentation
+
+- Update CHANGELOG for 2.0.0 ([#52](https://github.com/macstab/macstab-chaos-testing-libraries/issues/52)) ([dd50851](https://github.com/macstab/macstab-chaos-testing-libraries/commit/dd5085145c4215a3055adc85d8aedbafbdfe93a1))
+- **bench:** Add 2.0.0-benchmarks.md ([#53](https://github.com/macstab/macstab-chaos-testing-libraries/issues/53)) ([06b5a32](https://github.com/macstab/macstab-chaos-testing-libraries/commit/06b5a32ee18469307325284b8f4c59ae311b386c))
+- Say what the byte count means for truncate and allocate ([bb57d96](https://github.com/macstab/macstab-chaos-testing-libraries/commit/bb57d965f97174612267eefead03ea0936ababf3))
+- **seccomp:** Note where an allocate rule can miss posix_fallocate ([eaa3975](https://github.com/macstab/macstab-chaos-testing-libraries/commit/eaa3975a69e6053aa63da45c61acb45237b8cd6a))
+- Write down what counts as an effect, and reject @until=0 ([af81e81](https://github.com/macstab/macstab-chaos-testing-libraries/commit/af81e81f0b4d7e0aea43341a0a6d6eb4e7d99fd9))
+- The §7 design, with the two questions answered by experiment ([43ccb14](https://github.com/macstab/macstab-chaos-testing-libraries/commit/43ccb14f9e9299b0c7309399c8a85e46991e8dc1))
+- Decide the trace set, and prove the mechanism in a default container ([f459988](https://github.com/macstab/macstab-chaos-testing-libraries/commit/f459988d0e9de169171140ab47b6b8ec7c4fdee2))
+- How a rule file is delivered, and what asynchronous I/O is not ([a79dc46](https://github.com/macstab/macstab-chaos-testing-libraries/commit/a79dc46f10868a1384960746629f501b227902b5))
+- A numeric errno is accepted in io and net, which the docs still denied ([a985683](https://github.com/macstab/macstab-chaos-testing-libraries/commit/a98568320c1e48403a371416b894cba84e1eac38))
+- **net:** REDIRECT overwrites the caller's sockaddr under chaos-init ([75ff446](https://github.com/macstab/macstab-chaos-testing-libraries/commit/75ff446ca4fda2210ba20924a716dcb00352e9b6))
+- How the 64 KiB alignment of the arm64 objects is verified ([5ddafbe](https://github.com/macstab/macstab-chaos-testing-libraries/commit/5ddafbe530ade1ce1a4b7b9e55531695f62fa1c6))
+- What a notification, a trace stop and a blinded clock actually cost ([4b8cda8](https://github.com/macstab/macstab-chaos-testing-libraries/commit/4b8cda80130b2341e97a1959e031ca833638ea06))
+- **net:** Close:RESET resets nothing against PostgreSQL, measured ([d80369d](https://github.com/macstab/macstab-chaos-testing-libraries/commit/d80369df79369696c9f320e3dbe4c2ab94e09938))
+- What an existing rule file has to change for 2.1.0 (**BREAKING**) ([759700c](https://github.com/macstab/macstab-chaos-testing-libraries/commit/759700cafac8de672bf88f7e2ae54c7366faa9f2))
+- **bench:** The gate's not-gated verdict says what it now means ([2f59eaa](https://github.com/macstab/macstab-chaos-testing-libraries/commit/2f59eaad96f38b38f15149ab6295c3c50bde225c))
+
+### Features
+
+- **io:** Report the length of truncate so @size can gate it ([8a9e310](https://github.com/macstab/macstab-chaos-testing-libraries/commit/8a9e31045083ec20cddb2e519a99b1665c8f0a14))
+- **status:** Add the warn channel to the status file ([06a890a](https://github.com/macstab/macstab-chaos-testing-libraries/commit/06a890af636bd6e806334869b9102c88d86b0434))
+- Warn about a rule an earlier one always wins against ([59af5bd](https://github.com/macstab/macstab-chaos-testing-libraries/commit/59af5bd2e658f749f8a97b13a2ac612bcf8e41bd))
+- **io,net:** Accept a numeric errno, as the other libraries do ([3ffd650](https://github.com/macstab/macstab-chaos-testing-libraries/commit/3ffd650a0147483f60a596f5dfd2f73d90f1cf7d))
+- **net:** Report suppressed RESETs in the hits file ([7b8600b](https://github.com/macstab/macstab-chaos-testing-libraries/commit/7b8600bdaed8c0bedc3d878d9638d29a46312582))
+- **io,net:** Give LATENCY the optional probability the other libraries have ([43a4be1](https://github.com/macstab/macstab-chaos-testing-libraries/commit/43a4be175351af0884f0e58ee9f84661150b1140))
+- **io:** Derive faults from the rule and the call, not from a thread stream ([29e2647](https://github.com/macstab/macstab-chaos-testing-libraries/commit/29e2647e71209676ace440ec323652638a9b23ab))
+- **net:** Derive faults from the rule and the call, not from a thread stream ([989b7c6](https://github.com/macstab/macstab-chaos-testing-libraries/commit/989b7c6b57e43a38a0459e675e9b9168f64f5e20))
+- **dns,time,memory,process:** Finish the counter-based draw model ([f229aa0](https://github.com/macstab/macstab-chaos-testing-libraries/commit/f229aa0c753379d50d75586c9fd9f564a3633aaf))
+- Add the @every=N qualifier, gating every Nth evaluation ([33907e3](https://github.com/macstab/macstab-chaos-testing-libraries/commit/33907e3c5f41da685dbeb615e833bda17b7d0d8d))
+- Name the rule-file generation in the hits file ([10e76ce](https://github.com/macstab/macstab-chaos-testing-libraries/commit/10e76ceb00b58314483554abce6eb0e1b5d51f49))
+- **time:** Add FREEZE, a clock that stands still ([2035e17](https://github.com/macstab/macstab-chaos-testing-libraries/commit/2035e177c8ed5e9af712747ad46834446fef102b))
+- **net:** Select an endpoint by address prefix ([cc9ec8c](https://github.com/macstab/macstab-chaos-testing-libraries/commit/cc9ec8c09a7ff7061cce13ca307b6f21fc43103f))
+- **io:** Add DROP, a write that reports success and writes nothing ([916fd05](https://github.com/macstab/macstab-chaos-testing-libraries/commit/916fd0578ab93d83550e0e5d5d5e5cc6c1a15ddc))
+- **net:** Add DROP, a datagram send that reports success and sends nothing ([81f1d08](https://github.com/macstab/macstab-chaos-testing-libraries/commit/81f1d088fc077ad7dad8782e38442779f08ab19d))
+- **io:** Report a filesystem as full or nearly full ([5084ac5](https://github.com/macstab/macstab-chaos-testing-libraries/commit/5084ac529b5cc5a5dae01e9ad678a6707354a127))
+- **init:** The filter can answer a set of system calls with TRACE ([415900d](https://github.com/macstab/macstab-chaos-testing-libraries/commit/415900d750ff56050452f91fa3e7c8caeb9ffae5))
+- **init:** Register access for a tracee at a seccomp trace stop ([a7622ec](https://github.com/macstab/macstab-chaos-testing-libraries/commit/a7622ec4233c8489510fbce46f60b88112318f9b))
+- **init:** TORN under chaos-init, through a ptrace stop ([0d3fe97](https://github.com/macstab/macstab-chaos-testing-libraries/commit/0d3fe97b53b154c0a690202762a008a231c4230f))
+- **init:** TRICKLE under chaos-init, on a stream receive ([ee5f2a4](https://github.com/macstab/macstab-chaos-testing-libraries/commit/ee5f2a406473fcf1b1d140017908213c81b9256a))
+- **init:** The stop after the call, and CORRUPT under chaos-init ([72a8e33](https://github.com/macstab/macstab-chaos-testing-libraries/commit/72a8e337e425aac62d57f9b1bdfe087c58539688))
+- **init:** CORRUPT on a receive, at the stop after the call ([decf023](https://github.com/macstab/macstab-chaos-testing-libraries/commit/decf02367716f3a3970c8349425505fecea983b0))
+- **init:** DUP under chaos-init, across both stops of a receive ([be3acba](https://github.com/macstab/macstab-chaos-testing-libraries/commit/be3acba0bf7475c7ca6b92664856bd0ade892d2e))
+- **init:** Write DROP under chaos-init, through a call of its own ([8f1c9d9](https://github.com/macstab/macstab-chaos-testing-libraries/commit/8f1c9d9d4f50088f991f45e79b1a126d6ee88a3f))
+- **init:** Close RESET under chaos-init, through a call that runs first ([7e86638](https://github.com/macstab/macstab-chaos-testing-libraries/commit/7e8663826333bd5a230568fef341e7645536701f))
+- **init:** Time rules under chaos-init, by making the vDSO lookups fail ([e0c8426](https://github.com/macstab/macstab-chaos-testing-libraries/commit/e0c8426ba8a1172283f8574f9130f7b9e62f62b4))
+- **init:** Say when a process cannot be read, and name the cure ([4a0e1af](https://github.com/macstab/macstab-chaos-testing-libraries/commit/4a0e1af47301fd86d67ff91b206cbce89f2f577f))
+- **init:** Dns LATENCY under chaos-init, matched by the name in the query ([b5465d0](https://github.com/macstab/macstab-chaos-testing-libraries/commit/b5465d0215c76eed21166fa7082b3195a0d6f0cd))
+- **policy:** @at=+N, a delay measured from the rule's own activation ([09e3370](https://github.com/macstab/macstab-chaos-testing-libraries/commit/09e3370ac39db3254bb445b904e6f4d3a95651b4))
+- **effects:** THROTTLE, a byte rate on the write and the send side ([a19988b](https://github.com/macstab/macstab-chaos-testing-libraries/commit/a19988b1ef855f45f4072252bbfb2c036a86673c))
+- **init:** Read a rule file when it is replaced, not when a call arrives ([cc22d02](https://github.com/macstab/macstab-chaos-testing-libraries/commit/cc22d02d8ce4c27f3891890d91dac674b7540acb))
+- **net:** REDIRECT, a connect that lands somewhere else ([8aa71e1](https://github.com/macstab/macstab-chaos-testing-libraries/commit/8aa71e19e18bdcf983b83c311d4bb35afee88b80))
+
+### Performance
+
+- One rule-file check per clock read, and a relaxed evaluation counter ([9c2031b](https://github.com/macstab/macstab-chaos-testing-libraries/commit/9c2031b645bdb389a3802f01bd4202822e71a871))
+- **net:** Ask for the socket type only when a rule throttles ([3e63d45](https://github.com/macstab/macstab-chaos-testing-libraries/commit/3e63d450f0422b314b16f1db65aa71e2107b0d91))
+
+### Testing
+
+- **io:** Let the harness apply the real policy gates ([bc9262a](https://github.com/macstab/macstab-chaos-testing-libraries/commit/bc9262ac5965c6cc2fac920d486efb88366a2dc0))
+- **io:** Make the negative-length assertion discriminate ([46e90ad](https://github.com/macstab/macstab-chaos-testing-libraries/commit/46e90adda19b419cb855f927c544b166798415de))
+- **init:** The data effects against a static Go binary, and what it hides ([25c8ff5](https://github.com/macstab/macstab-chaos-testing-libraries/commit/25c8ff5e87416f992cab6fc93279fe81cb25992e))
+- A read-only root filesystem keeps the rule and loses the report ([ea883a8](https://github.com/macstab/macstab-chaos-testing-libraries/commit/ea883a87ef15057753174cecdc8a819d6e9bee75))
+- **net:** The ownership scan is SOLE only where every process can be read ([f811dce](https://github.com/macstab/macstab-chaos-testing-libraries/commit/f811dce9f2527b866378e670852204fe43cf9d7f))
+- **init:** Decide RESET in a fixed world, not in the one the host happens to have ([79d660d](https://github.com/macstab/macstab-chaos-testing-libraries/commit/79d660dfed0547fa82d384879e676827eb144017))
+- Three assertions that could not fail, and one that crashed ([fca890b](https://github.com/macstab/macstab-chaos-testing-libraries/commit/fca890b08b8b5274604ade5577652b76a51905e2))
+
 ## [2.0.0] — 2026-10-25
 
 ### Bug Fixes
